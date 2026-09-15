@@ -1,0 +1,155 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required, email format)
+    //   - displayName: string (optional)
+    //   - photoURL: string (optional, uri format)
+    //   - role: string (required, enum: ['admin', 'user'])
+    //   - discordId: string (optional)
+    //   - discordRoles: list (optional)
+    //   - groups: list (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: albums
+    // Document ID: {albumId}
+    // Fields:
+    //   - id: string (required)
+    //   - title: string (required)
+    //   - description: string (optional)
+    //   - coverImageUrl: string (optional)
+    //   - isPublic: bool (required)
+    //   - authorId: string (required)
+    //   - artworkCount: int (optional)
+    //   - galleryType: string (optional, enum: ['Photo_Realistic', 'Animated'])
+    //
+    // Collection: artworks
+    // Document ID: {artworkId}
+    // Fields:
+    //   - id: string (required)
+    //   - albumId: string (required)
+    //   - title: string (required)
+    //   - imageUrl: string (required)
+    //   - rating: string (optional, enum: ['SFW', 'NSFW', 'PREMIUM', 'SPICY'])
+    //   - isPublic: bool (optional)
+    //   - authorId: string (optional)
+    //
+    // Collection: settings
+    // Document ID: global, artist, auth
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      // Admin resolution relies on a dedicated 'role' field on the user document or a custom claim.
+      // Initial admin setup should be done server-side or via Firebase Console/Admin SDK.
+      return isAuthenticated() &&
+        (request.auth.token.admin == true ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    // User Profiles
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && 
+                    isOwner(userId) && 
+                    // Prevent standard users from escalating to admin during creation.
+                    // Allow admin creation if global settings don't exist (first user).
+                    (request.resource.data.role == 'user' || isAdmin() || !exists(/databases/$(database)/documents/settings/global)) &&
+                    isValidEmail(request.resource.data.email);
+      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Albums
+    match /albums/{albumId} {
+      allow read: if resource.data.isPublic == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Artworks
+    match /artworks/{artworkId} {
+      allow read: if resource.data.isPublic == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Settings
+    match /settings/global {
+      // Made public so the backend can read settings (like SITE_NAME, DISCORD_EMBED_TITLE) 
+      // via REST API without an idToken, especially important for OpenGraph and preview containers.
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /settings/artist {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /settings/auth {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+    match /settings/secrets {
+      allow read, write: if isAdmin();
+    }
+    match /settings/apiKeys {
+      allow read, write: if isAdmin();
+    }
+
+    // Groups
+    match /groups/{groupId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Likes
+    match /likes/{likeId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+
+    // Comments
+    match /comments/{commentId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+    }
+
+    // Activities
+    match /activities/{activityId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
