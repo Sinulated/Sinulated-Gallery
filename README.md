@@ -1,15 +1,16 @@
-# Sinulated Gallery
+# Sinulated Gallery — Operator Guide
 
 
 ## What you need
 
+- Node.js 22+ (or Docker)
 - A Firebase project with Authentication and Firestore enabled
 - A Cloudflare R2 bucket (private is recommended)
 - Optional: a Discord application, if you want Discord login / role sync
 
 ## 1. Configure secrets
 
-Copy `.env.barebones.example` to `.env` in this folder and fill in **your** values.
+Copy `.env.example` (or `.env.barebones.example`) to `.env` in this folder and fill in **your** values. Do not reuse someone else’s Firebase project or API keys.
 
 Minimum to boot and sign in:
 
@@ -55,7 +56,7 @@ Generate `SESSION_SECRET` as 32+ random characters if you set it in `.env`.
 
 The first signed-in user becomes administrator automatically when `settings/global` does not yet exist.
 
-## ALT - Run locally
+## 3. Run locally
 
 ```bash
 npm ci --omit=dev
@@ -65,7 +66,7 @@ npm start
 
 Open `http://localhost:3000`, sign in, then open **Admin → System Settings** to finish Discord / R2 / branding.
 
-## ALT - Run with Docker
+## 4. Run with Docker
 
 ```bash
 docker build -t sinulated-gallery .
@@ -76,7 +77,7 @@ Pass the same environment variables in Cloud Run, Docker Compose, or your host�
 
 If you front the container with Firebase Hosting, edit `firebase.json` and set `hosting.rewrites[0].run.serviceId` and `region` to **your** Cloud Run service.
 
-## 3. Cloudflare R2 layout
+## 5. Cloudflare R2 layout
 
 Keep the bucket private. The app proxies images after access checks.
 
@@ -89,7 +90,7 @@ Required object prefix:
 
 After R2 credentials are saved, run **Admin → Sync Library**.
 
-## 4. Discord (optional)
+## 6. Discord (optional)
 
 - Discord OAuth redirect: `https://yourdomain.com/auth/discord/callback`
 - Firebase Auth handler: `https://YOUR_FIREBASE_PROJECT_ID.firebaseapp.com/__/auth/handler`

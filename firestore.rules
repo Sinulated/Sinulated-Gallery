@@ -59,12 +59,11 @@ service cloud.firestore {
     }
     
     function isAdmin() {
-      // Admin resolution relies on a dedicated 'role' field on the user document or a custom claim.
+      // Current server-managed role is authoritative; claims may outlive demotion.
       // Initial admin setup should be done server-side or via Firebase Console/Admin SDK.
       return isAuthenticated() &&
-        (request.auth.token.admin == true ||
         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'));
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
     }
 
     function isValidEmail(email) {
@@ -81,26 +80,28 @@ service cloud.firestore {
 
     // User Profiles
     match /users/{userId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && 
-                    isOwner(userId) && 
-                    // Prevent standard users from escalating to admin during creation.
-                    // Allow admin creation if global settings don't exist (first user).
-                    (request.resource.data.role == 'user' || isAdmin() || !exists(/databases/$(database)/documents/settings/global)) &&
-                    isValidEmail(request.resource.data.email);
-      allow update: if isAdmin() || (isOwner(userId) && request.resource.data.role == resource.data.role);
-      allow delete: if isAdmin();
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if false; // Provisioned atomically by the trusted backend.
+      allow update: if (isAdmin() && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role'])) || (isOwner(userId) &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'photoURL', 'filterSettings', 'lastFilterModified', 'forcePasswordChange']) &&
+        (!('displayName' in request.resource.data) || (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 100)) &&
+        (!('photoURL' in request.resource.data) || (request.resource.data.photoURL is string && request.resource.data.photoURL.size() <= 2048)) &&
+        (!('filterSettings' in request.resource.data) || request.resource.data.filterSettings is map) &&
+        (!('forcePasswordChange' in request.resource.data) || request.resource.data.forcePasswordChange == false));
+      allow delete: if false; // Account deletion is handled by the backend.
     }
 
     // Albums
     match /albums/{albumId} {
-      allow read: if resource.data.isPublic == true || isAdmin();
+      // Catalog responses go through the API's ancestor/rating access policy.
+      allow read: if isAdmin();
       allow write: if isAdmin();
     }
 
     // Artworks
     match /artworks/{artworkId} {
-      allow read: if resource.data.isPublic == true || isAdmin();
+      allow read: if isAdmin();
       allow write: if isAdmin();
     }
 
@@ -126,6 +127,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    match /apiKeys/{id} { allow read, write: if false; }
+    match /bootstrap/{id} { allow read, write: if false; }
+    match /engagement/{id} { allow read, write: if false; }
+    match /albumEngagement/{id} { allow read, write: if false; }
+    match /viewReceipts/{id} { allow read, write: if false; }
+
     // Groups
     match /groups/{groupId} {
       allow read: if true;
@@ -134,16 +141,14 @@ service cloud.firestore {
 
     // Likes
     match /likes/{likeId} {
-      allow read: if isAuthenticated();
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow read: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow write: if false;
     }
 
     // Comments
     match /comments/{commentId} {
-      allow read: if true;
-      allow create: if isAuthenticated() && request.resource.data.uid == request.auth.uid;
-      allow update, delete: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow read: if isAdmin();
+      allow write: if false; // Authorized transactional server endpoints only.
     }
 
     // Activities

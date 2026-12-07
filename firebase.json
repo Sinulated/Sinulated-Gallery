@@ -10,7 +10,7 @@
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
+            "value": "public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400, immutable"
           }
         ]
       },
@@ -19,7 +19,7 @@
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "public, max-age=31536000, immutable"
+            "value": "public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400, immutable"
           }
         ]
       },
@@ -33,11 +33,56 @@
         ]
       },
       {
-        "source": "/api/**",
+        "source": "/api/auth/**",
         "headers": [
           {
             "key": "Cache-Control",
-            "value": "no-store"
+            "value": "private, no-store"
+          }
+        ]
+      },
+      {
+        "source": "/api/admin/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "private, no-store"
+          }
+        ]
+      },
+      {
+        "source": "/api/upload/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "private, no-store"
+          }
+        ]
+      },
+      {
+        "source": "/api/thumbs/index",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+          }
+        ]
+      },
+      {
+        "source": "/api/data/settings",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
+          }
+        ]
+      },
+      {
+        "source": "/api/data/groups",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=60, s-maxage=300, stale-while-revalidate=600"
           }
         ]
       }
