@@ -73,7 +73,7 @@ docker build -t sinulated-gallery .
 docker run --env-file .env -p 3000:3000 --label sinulated.gallery=1 --label sinulated.site=https://yourdomain.com sinulated-gallery
 ```
 
-Set `SITE_URL` to the same public address. Later container updates, including Node.js and native dependency releases, run on the machine that hosts the site:
+Set `SITE_URL` to the same public address. Later container updates, including Node.js and native dependency releases, use the script served by the site:
 
 ```bash
 # Windows PowerShell
