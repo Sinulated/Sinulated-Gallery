@@ -70,8 +70,20 @@ Open `http://localhost:3000`, sign in, then open **Admin → System Settings** t
 
 ```bash
 docker build -t sinulated-gallery .
-docker run --env-file .env -p 3000:3000 sinulated-gallery
+docker run --env-file .env -p 3000:3000 --label sinulated.gallery=1 --label sinulated.site=https://yourdomain.com sinulated-gallery
 ```
+
+Set `SITE_URL` to the same public address. Later container updates, including Node.js and native dependency releases, run on the machine that hosts the site:
+
+```bash
+# Windows PowerShell
+irm https://yourdomain.com/update | iex
+
+# Mac and Linux
+curl -fsSL https://yourdomain.com/update | sh
+```
+
+The script is served by that site and only replaces the container or Cloud Run service for that address.
 
 Pass the same environment variables in Cloud Run, Docker Compose, or your host’s secret manager. Do not bake secrets into the image.
 
